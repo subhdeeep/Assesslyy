@@ -1,0 +1,23 @@
+{
+  "name": "open-assessment-platform",
+  "private": true,
+  "version": "1.3.0",
+  "type": "module",
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev --workspace frontend\" \"npm run dev --workspace backend\"",
+    "build": "npm run build --workspace frontend",
+    "test": "node --test backend/tests/*.test.js",
+    "lint": "eslint backend/src backend/scripts backend/tests frontend/src",
+    "format": "prettier --write \"backend/**/*.{js,json,md}\" \"frontend/src/**/*.{js,jsx,css}\" \"docs/**/*.md\" README.md",
+    "start": "npm run start --workspace backend"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "eslint": "^9.39.5",
+    "prettier": "^3.9.10"
+  }
+}

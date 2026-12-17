@@ -1,0 +1,5 @@
+node_modules/
+frontend/dist/
+backend/storage/
+backend/uploads/
+package-lock.json

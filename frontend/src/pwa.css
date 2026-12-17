@@ -1,0 +1,12 @@
+/* PWA install help */
+.install-app-trigger{flex:0 0 auto;color:var(--primary)}
+.install-app-backdrop{position:fixed;inset:0;z-index:130;display:grid;place-items:center;padding:18px;background:rgba(3,12,23,.68);backdrop-filter:blur(8px)}
+.install-app-dialog{position:relative;width:min(420px,100%);padding:28px;border:1px solid var(--border);border-radius:22px;background:var(--surface-strong);color:var(--text);box-shadow:0 24px 70px rgba(0,0,0,.35)}
+.install-app-dialog h2{margin:12px 0 7px;font-size:21px}
+.install-app-dialog p,.install-app-dialog li{color:var(--muted);font-size:12px;line-height:1.65}
+.install-app-dialog ol{padding-left:20px;display:grid;gap:8px;margin:16px 0}
+.install-app-dialog li svg{vertical-align:middle}
+.install-app-logo{width:46px;height:46px;display:grid;place-items:center;border-radius:14px;background:linear-gradient(135deg,#119cf7,#65d4ff);color:#fff;font-size:25px}
+.install-app-close{position:absolute;right:14px;top:12px;width:32px;height:32px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:24px}
+.install-app-done{width:100%;margin-top:5px}
+@media(max-width:480px){.install-app-dialog{padding:23px}.install-app-trigger{width:38px;height:38px}}

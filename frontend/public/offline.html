@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#07111f" />
+  <title>Assessly — Offline</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#07111f;color:#f3f8ff;font:16px/1.6 system-ui,sans-serif}
+    main{width:min(440px,100%);padding:32px;border:1px solid rgba(173,210,239,.18);border-radius:24px;background:#102033;text-align:center}
+    .mark{width:54px;height:54px;margin:0 auto 18px;border-radius:17px;display:grid;place-items:center;background:linear-gradient(135deg,#119cf7,#65d4ff);color:#fff;font-size:28px;font-weight:800}
+    h1{margin:0 0 8px;font-size:25px}p{margin:0;color:#b5c7da}button{margin-top:22px;padding:11px 17px;border:0;border-radius:12px;background:#1597ed;color:#fff;font-weight:700;font-size:14px}
+  </style>
+</head>
+<body>
+  <main>
+    <div class="mark" aria-hidden="true">✦</div>
+    <h1>You're offline</h1>
+    <p>Assessly needs an internet connection to load your latest classes, assessments and results. Reconnect, then try again.</p>
+    <button type="button" onclick="location.reload()">Try again</button>
+  </main>
+</body>
+</html>

@@ -1,0 +1,30 @@
+{
+  "name": "assessment-platform-backend",
+  "private": true,
+  "version": "1.3.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "gemini:check": "node scripts/test-gemini.js",
+    "smtp:check": "node scripts/test-smtp.js",
+    "smtp:send-test": "node scripts/send-test-email.js",
+    "storage:reconcile": "node scripts/reconcile-storage.js",
+    "storage:migrate-local": "node scripts/migrate-local-storage.js",
+    "db:migrations": "node scripts/migrations.js",
+    "db:verify-teacher-pdf-lifecycle": "node scripts/verify-teacher-pdf-lifecycle.js",
+    "db:inspect-class-status-migration": "node scripts/inspect-class-status-migration.js"
+  },
+  "dependencies": {
+    "@google/genai": "^2.26.0",
+    "@supabase/supabase-js": "^2.119.0",
+    "bcryptjs": "^3.0.2",
+    "cors": "^2.8.5",
+    "dotenv": "^17.2.2",
+    "express": "^5.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.0.2",
+    "mysql2": "^3.15.0",
+    "nodemailer": "^10.0.16"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": "/",
+  "name": "Assessly — Academic Assessment Platform",
+  "short_name": "Assessly",
+  "description": "Assessly helps teachers create, deliver and evaluate assessments, and helps students complete work and view results.",
+  "lang": "en",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#07111f",
+  "theme_color": "#07111f",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "/icons/assessly-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/assessly-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/assessly-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Dashboard", "short_name": "Dashboard", "url": "/dashboard", "icons": [{ "src": "/icons/assessly-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Assessments", "short_name": "Assessments", "url": "/assessments", "icons": [{ "src": "/icons/assessly-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ]
+}
