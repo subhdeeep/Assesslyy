@@ -1,18 +1,104 @@
-# Assessly V20
+# Assessly
 
-Assessly is a free role-based assessment platform for teachers and students. It uses React/Vite, Express, MySQL, private Supabase Storage, Gemini, and SMTP email. The application remains a monolith; teacher and student authorization is enforced by the API.
+### Smarter Assessments. Simpler Learning.
+
+**Assessly** is an AI-powered assessment management platform designed to make the assessment process easier for teachers and students.
+
+It provides a centralized environment where teachers can prepare questions, create assessments and manage student evaluations, while students can access and complete their assigned assessments.
+
+By combining AI-assisted question generation with a role-based assessment system, Assessly aims to reduce manual work and make academic assessment more organised and efficient.
+
+---
+
+## What makes Assessly different?
+
+- **AI-Powered Question Generation:** Generate assessment questions using Google's Gemini AI.
+- **Centralized Question Bank:** Organise and manage questions for future assessments.
+- **Assessment Management:** Create assessment papers and distribute them to students.
+- **Separate User Experiences:** Dedicated teacher and student workflows with role-based access control.
+- **Automated Evaluation:** Support automatic evaluation of objective questions.
+- **Teacher-Assisted Evaluation:** Allow teachers to review and evaluate descriptive answers.
+- **Secure File Management:** Store uploaded PDFs and answer attachments using private Supabase Storage.
+- **Email OTP Authentication:** Support email-based OTP verification.
+
+## How does it work?
+
+### For Teachers
+
+Teachers can use Assessly to manage the assessment creation and evaluation process.
+
+- Generate questions with AI assistance.
+- Organise questions in a question bank.
+- Create and configure assessment papers.
+- Assign assessments to students.
+- Review and evaluate descriptive responses.
+
+### For Students
+
+Students get a dedicated portal for their academic assessments.
+
+- Access assigned assessments.
+- Attempt available questions.
+- Submit assessment responses.
+- Participate in the assessment process through their student account.
+
+---
+
+## Technology Stack
+
+Assessly is developed using a modern full-stack JavaScript architecture.
+
+| Layer | Technologies |
+|---|---|
+| Frontend | React.js, Vite |
+| Backend | Node.js, Express.js |
+| Database | MySQL |
+| File Storage | Supabase Storage |
+| AI Integration | Google Gemini |
+| Authentication | JWT, Email OTP |
+| Email Service | SMTP |
+
+The application follows a monolithic architecture, with teacher and student permissions enforced by the backend API.
+
+---
+
+## Project Structure
+
+```text
+Assessly/
+├── backend/       # Express server and API
+├── frontend/      # React application
+├── database/      # MySQL schema and migrations
+├── docs/          # Technical documentation
+├── package.json
+└── README.md
+```
+
+---
+
+# Getting Started
+
+Want to explore or run Assessly locally? Follow the instructions below.
 
 ## Requirements
 
-- Node.js 20 or newer and npm.
-- MySQL 8 or compatible MariaDB with InnoDB.
-- A private Supabase Storage bucket for uploaded PDFs and answer attachments.
-- Gemini API access for AI question generation (optional for non-AI workflows).
-- SMTP credentials for email OTP delivery (development can use console OTP output).
+- Node.js 20 or newer
+- npm
+- MySQL 8 or compatible MariaDB
+- Supabase account and private Storage bucket
+- Gemini API key (optional for non-AI workflows)
+- SMTP credentials for email OTP delivery
 
-## Install and run locally
+## Installation
 
-From the repository root:
+Clone the repository:
+
+```bash
+git clone https://github.com/subhdeeep/Assesslyy.git
+cd Assesslyy
+```
+
+Install dependencies and create local environment files:
 
 ```powershell
 npm install
@@ -20,69 +106,89 @@ Copy-Item backend/.env.example backend/.env
 Copy-Item frontend/.env.example frontend/.env
 ```
 
-Edit `backend/.env` locally with MySQL, JWT, Supabase, Gemini and SMTP values. Keep backend secrets on the server; never add secrets to `VITE_*` variables or commit `.env` files. For local frontend/API use, `frontend/.env` can set `VITE_API_URL=http://localhost:5000/api`; Vite proxies `/api` to the backend by default when it is unset.
+Configure the environment variables in the respective files.
 
-Create an empty development database and import the checked-in schema using your normal MySQL client. Then inspect migration state:
+Set up your MySQL database using:
 
-```powershell
+```text
+database/assessly.sql
+```
+
+Check database migration status:
+
+```bash
 npm run db:migrations --workspace backend -- status
 ```
 
-The migration command connects using the backend environment. Read [Database migrations](docs/DATABASE_MIGRATIONS.md), take and verify a backup, and apply migrations only with an explicit named command. The server does not apply SQL migrations at startup. Do not run migrations against production until the disposable-database rehearsal and restore test pass.
+Read the database migration guide before applying any migrations:
 
-Start both services from the repository root:
+[Database Migration Guide](docs/DATABASE_MIGRATIONS.md)
 
-```powershell
+## Run the Application
+
+Start the frontend and backend together:
+
+```bash
 npm run dev
 ```
 
-Frontend: `http://localhost:5173`  
-Backend health: `http://localhost:5000/api/health`
+**Local Development URLs**
 
-## Service setup
+- Frontend: http://localhost:5173
+- Backend Health Check: http://localhost:5000/api/health
 
-### MySQL
+---
 
-Use InnoDB and the schema at `database/assessly.sql`. Production requires `DB_SSL=true` with certificate verification. Apply subsequent versioned SQL files through the migration instructions; do not manually edit historical records to silence schema errors.
+## Testing and Build
 
-### Supabase Storage
+Run the automated tests:
 
-Create a private bucket (default name `assessly-files`). Configure `SUPABASE_URL`, `SUPABASE_STORAGE_BUCKET`, and the service-role key in backend environment only. The server creates short-lived signed upload/download URLs and checks ownership before issuing them. Never expose a service-role key in frontend code or a `VITE_*` variable.
-
-### Gemini
-
-Set `GEMINI_API_KEY` on the backend. Optional model configuration can be supplied through `GEMINI_MODEL` and `GEMINI_FALLBACK_MODELS`; use model identifiers verified for the project and account. Generation is subject to provider quota and availability.
-
-### SMTP
-
-Set `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, and `SMTP_FROM`. In development without SMTP, OTPs are delivered to the backend console and are explicitly identified as console delivery. Production startup requires SMTP configuration.
-
-## Environment examples
-
-- Backend: [backend/.env.example](backend/.env.example)
-- Frontend: [frontend/.env.example](frontend/.env.example)
-
-Both files contain placeholders only. Treat any populated local `.env` as private, rotate credentials if accidentally exposed, and keep it out of archives and source control.
-
-## Tests and build
-
-```powershell
+```bash
 npm test
+```
+
+Build the frontend:
+
+```bash
 npm run build
 ```
 
-Automated backend tests use mocks for MySQL, Supabase, Gemini, and SMTP service boundaries. They do not prove those external accounts are reachable. The frontend has a production bundle check and Node tests for state utilities; a React component/browser E2E runner is not configured yet. Use [Testing and release checklist](docs/TESTING_AND_RELEASE_CHECKLIST.md) for the required isolated integration run.
+For complete testing instructions, see the [Testing and Release Checklist](docs/TESTING_AND_RELEASE_CHECKLIST.md).
 
-## API reference
+---
 
-See [API route catalog](docs/API.md) for endpoint groups, role requirements, and protected file/answer-key behavior. Unless marked public, endpoints require `Authorization: Bearer <JWT>`. Teacher and student endpoints also check role and resource ownership.
+## Documentation
 
-## Deployment
+For additional technical information:
 
-Build the frontend with `npm run build`; serve `frontend/dist` through HTTPS and route `/api` to the Express service. Set exact `FRONTEND_URL`, `TRUST_PROXY_HOPS` for the verified proxy topology, and `DB_SSL=true`. Restrict direct network access to Node when trusting proxy headers. Use centralized access-controlled logs and monitoring, shared rate-limit storage when running multiple API instances, and private secret management.
+- [API Documentation](docs/API.md)
+- [Database Migration Guide](docs/DATABASE_MIGRATIONS.md)
+- [Testing and Release Checklist](docs/TESTING_AND_RELEASE_CHECKLIST.md)
+- [Release Readiness Report](docs/RELEASE_READINESS_PHASE5.md)
 
-Before release, verify encrypted MySQL backups and a restore drill, Supabase object recovery/retention, migration state, SMTP, Gemini quota, health checks, and the end-to-end workflows in the release checklist. See [Phase 5 release audit](docs/RELEASE_READINESS_PHASE5.md). The application must not be called production-ready until the live integrations and restore workflow have passed.
+---
 
-## Backup and recovery
+## Security
 
-Back up MySQL with a provider-supported consistent snapshot/PITR strategy, including the `schema_migrations` table. Keep a tested restore process and defined retention/RPO/RTO. Supabase Storage needs its own backup/replication or retention plan. The storage migration script is resumable and intentionally keeps local rollback files; storage reconciliation is report-only and does not delete objects.
+Security is an important part of Assessly's architecture.
+
+- Teacher and student authorization is enforced by the backend.
+- Uploaded files are managed through private Supabase Storage.
+- Sensitive environment variables remain on the backend.
+- JWT-based authentication protects restricted API endpoints.
+- File access is subject to ownership checks.
+
+**Never commit `.env` files, API keys, database credentials or other sensitive information to the repository.**
+
+---
+
+## Project Information
+
+**Project:** Assessly V20  
+**Category:** AI-Powered Assessment Management System  
+**Architecture:** Full-Stack Monolithic Application  
+**Repository:** [GitHub – Assessly](https://github.com/subhdeeep/Assesslyy)
+
+---
+
+*Assessly — Making academic assessment more organised, accessible and efficient.*
