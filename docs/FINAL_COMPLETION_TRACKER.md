@@ -1,44 +1,48 @@
-# Assessly V20 Final Completion Tracker
+# Assessly Project Completion Tracker
 
-This tracker distinguishes implemented source changes from verification evidence. A local mock/unit test does not verify a live provider, deployed schema, browser flow, or production configuration.
+This tracker records implementation progress separately from verification evidence. A feature marked implemented is not automatically proven in a live deployment.
 
-## Current release decision
+> **Status note:** The test counts and verification notes below are a snapshot from the project's recorded local audit. Re-run the relevant checks before treating them as current.
 
-**NOT production-ready.** Local backend tests, frontend build, lint, and dependency audit have passed. The live database/schema could not be reached during the prior read-only migration status check. Supabase, Gemini, SMTP, browser end-to-end flows, deployment networking, and backup restoration remain unverified.
+## Current assessment
 
-## Phases
+**The project is not yet verified for production use.** The recorded local checks cover backend automated tests, frontend build, lint, and dependency audit. Real provider integrations, complete browser workflows, deployment networking, and backup restoration still require isolated verification.
 
-| Phase | Status | Evidence / remaining work |
+## Workstream status
+
+| Workstream | Recorded status | Remaining verification |
 |---|---|---|
-| A — Data safety and database integrity | IMPLEMENTED | Versioned migrations and safe runner are present; data-integrity tests pass. Live schema status is BLOCKED because the read-only database check could not connect. No migration was run. |
-| B — Authentication and security | IMPLEMENTED | Registration/OTP, reset atomicity, session checks, rate-limit and security configuration have automated coverage. Browser navigation-guard behavior has no configured component/E2E test runner. |
-| C — AI Studio and Supabase uploads | IMPLEMENTED WITH MOCKED VERIFICATION | Existing PDF selection, one-file-per-operation validation, sequential uploads, cancellation, safe delayed cleanup, idempotent completion and reconciliation have mocked tests. Real bucket upload/download/delete and CORS remain unverified pending an isolated Supabase integration run. |
-| D — Gemini and generation workflow | IMPLEMENTED | Structured output, question-type rules, retries/fallback, job fencing and cleanup have mocked tests. Real model access, quota and Files API behavior are BLOCKED pending Gemini verification. |
-| E — Teacher and student experience | IN PROGRESS | Core flows exist; complete authenticated browser journeys, theme, mobile and accessibility review remain. |
-| F — Assessment, submission, grading and results | IN PROGRESS | Grading, result metrics, autosave helpers and submission retry have automated coverage. Isolated end-to-end assessment and result publication remain unverified. |
-| G — Classes and history | VERIFIED WITH MIGRATION PENDING | Archive controls and routes are removed; legacy class status rows are normalized by a reviewed migration. Class CRUD, student access, assessment history, and guarded deletion have regression coverage. |
-| H — UI, UX, responsiveness and accessibility | NOT STARTED | No full page-by-page visual or assistive-technology verification has been performed. |
-| I — Code quality and performance | IN PROGRESS | ESLint and dependency audit pass; targeted fixes are covered. Full query/performance profiling and unused-code review remain. |
-| J — Networking and deployment | IN PROGRESS | Production configuration guards and health checks have unit coverage. Real proxy/TLS/MySQL SSL, multi-instance limits, monitoring, and production backup setup remain unverified. |
-| K — Testing and documentation | IN PROGRESS | Local checks and deployment/integration documentation are present. Real integrations, browser E2E, live migration status, and backup restoration remain outstanding. |
+| Data safety and database integrity | Implemented | Verify target database migration state and rehearse backup restoration. |
+| Authentication and security | Implemented | Complete browser-level navigation and session checks. |
+| AI Studio and file uploads | Implemented with mocked verification | Test real Supabase upload, download, deletion, and storage policies. |
+| Gemini integration and generation | Implemented with mocked verification | Verify model access, quota, retries, and Files API behavior with a test project. |
+| Teacher and student workflows | In progress | Complete authenticated browser journeys. |
+| Assessments, submissions, grading, and results | In progress | Verify the end-to-end assessment and result-release workflow. |
+| Classes and academic history | Implemented; migration verification required | Verify class operations and legacy-status migration on a disposable database. |
+| UI, responsiveness, and accessibility | Not fully reviewed | Perform page-by-page visual, mobile, keyboard, and assistive-technology checks. |
+| Code quality and performance | In progress | Repeat lint/audit checks and perform query/performance review. |
+| Networking and deployment | In progress | Verify HTTPS, proxy topology, database TLS, monitoring, and multi-instance rate limiting. |
+| Testing and documentation | In progress | Complete real integrations, browser tests, migration rehearsal, and recovery evidence. |
 
-## Local verification
+## Recorded local checks
 
-- [x] Backend automated tests: **94 passed, 0 failed** in the latest local run.
-- [x] Frontend production build passes.
-- [x] ESLint passes.
-- [x] Dependency audit reported zero known vulnerabilities at the last live audit.
-- [ ] Migration status verified against the deployment database.
-- [ ] Teacher and student browser journeys verified end to end.
-- [ ] Real Supabase, Gemini, and SMTP workflows verified in an isolated test environment.
-- [ ] Production backup and restore drill completed.
+- [x] Backend automated tests: 94 passed, 0 failed in the recorded audit.
+- [x] Frontend production build passed in the recorded audit.
+- [x] ESLint passed in the recorded audit.
+- [x] Dependency audit reported zero known vulnerabilities at the time of that audit.
+- [ ] Verify migration state against the intended release database.
+- [ ] Complete teacher and student browser journeys.
+- [ ] Verify Supabase, Gemini, and SMTP in an isolated test environment.
+- [ ] Complete a production-style backup and restore drill.
 
-## Immediate release blockers
+## Remaining release work
 
-1. Connect to an isolated release database, verify migration state, take a backup, then apply only required migrations under the documented procedure.
-2. Complete the Supabase upload/reuse/download/delete and student attachment integration checklist.
-3. Complete live Gemini generation and SMTP OTP/reset delivery checks.
-4. Run teacher/student browser workflows through class creation, joining, publication, submission, manual grading, and result release.
-5. Verify TLS, CORS, proxy topology, database SSL, monitoring, rate-limit strategy, and database/storage recovery in the actual deployment environment.
+1. Verify migration state against a disposable database and apply only reviewed migrations after a backup/restore rehearsal.
+2. Complete the Supabase upload, reuse, download, delete, and student-attachment integration tests.
+3. Verify live Gemini question generation and SMTP OTP/password-reset delivery.
+4. Complete teacher/student journeys through class creation, assessment publication, submission, grading, and result release.
+5. Verify TLS, CORS, proxy configuration, database SSL, monitoring, rate limiting, and database/storage recovery.
 
-No production data, migrations, credentials, or cloud objects were modified as part of this audit.
+Use the [Testing and Release Checklist](TESTING_AND_RELEASE_CHECKLIST.md) to record evidence. Use the [Release Readiness Review](RELEASE_READINESS_PHASE5.md) for the deeper technical audit.
+
+This tracker is a project snapshot. Update it only when new evidence has been collected; do not mark a task complete based solely on source-code changes.

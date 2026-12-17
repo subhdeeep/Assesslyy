@@ -1,19 +1,53 @@
-# Temporary teacher PDF lifecycle
+# Temporary Teacher PDF Lifecycle
 
-Teacher source PDFs are private Supabase objects used for AI generation. The application has no lifetime teacher file-count cap. An upload operation accepts one PDF up to 15 MB, validates its declared type and PDF signature, and permits one pending upload per teacher at a time. Repeated sequential uploads remain available. Student answer attachments use their existing separate lifecycle.
+Assessly stores teacher source PDFs in a private Supabase Storage bucket for use by AI Studio. These PDFs are temporary source material; the generated question history and saved question-bank records are retained separately.
 
-After a verified upload, the source is ready for selection. An AI job moves it to processing. Once the completed job and generated question JSON are committed, the file moves to generated and is scheduled for cleanup after seven days. When all generated questions are saved to the Question Bank, the file is marked saved and retains the same cleanup window. Failed jobs return the PDF to ready with no cleanup deadline so the teacher can retry. A queued or processing job protects its source. Completed AI history retains its source filename and result JSON if the PDF is later removed.
+## Upload rules
 
-The selected-source × clears selection only. While a transfer is active, × aborts the browser upload and cancels its pending intent. Cleanup is a separate delayed lifecycle. Cleanup verifies ownership, job references and student attachment references, downloads a rollback copy before cloud deletion, then tombstones the MySQL row. Legacy local paths are preserved for the separate local-storage migration workflow.
+- One PDF is accepted per upload operation.
+- The maximum teacher PDF size is 15 MB.
+- The declared MIME type and PDF file signature are validated.
+- A teacher can upload multiple PDFs sequentially; there is no lifetime file-count cap.
+- Only one pending upload is allowed per teacher at a time.
+- Student answer attachments use a separate lifecycle.
 
-## Schema migration
+## Lifecycle overview
 
-Review `database/migrations/2026_11_09_temporary_teacher_pdf_lifecycle.sql` against the target schema first. It expands `files.status`, adds `files.cleanup_after`, and adds the cleanup index. It does not remove records or contact Supabase. Do not run it against production without a backup and an approved maintenance window.
+| State or event | Meaning |
+|---|---|
+| `pending` | An upload has been initiated but is not yet ready for use. |
+| `ready` | The verified source PDF is available for selection in AI Studio. |
+| `processing` | A generation job is using the source; cleanup must not remove it. |
+| `generated` | Generation completed and its question data has been committed. A delayed cleanup is scheduled. |
+| `saved` | The generated questions have been saved to the Question Bank. The same cleanup window applies. |
+| `cleanup_pending` | The source is due for cleanup and is awaiting safe removal. |
+| `deleted` | The source-file record has been tombstoned after cleanup. |
+| `failed` | A file operation failed; consult the application state and logs before retrying. |
 
-For a configured development database, inspect migration state with `npm run db:migrations --workspace backend -- status`, then apply the single reviewed migration with `npm run db:migrations --workspace backend -- apply 2026_11_09_temporary_teacher_pdf_lifecycle.sql`. Confirm the resulting schema using `npm run db:verify-teacher-pdf-lifecycle --workspace backend`. The verification script is read-only. Do not skip or blindly replay earlier migrations.
+After a completed generation, the source is scheduled for cleanup after seven days. If a generation job fails, the PDF returns to `ready` without a cleanup deadline so the teacher can retry. Queued and processing jobs protect their source from cleanup.
 
-## Cleanup operations
+Completed AI history retains the source filename and generated result JSON even after the original PDF has been removed.
 
-The existing scheduled worker runs delayed cleanup under the shared scheduler lock and can resume after restart. Cleanup is idempotent. A dry-run reconciliation remains available through the existing storage reconciliation command; it does not purge uncertain objects. No migration or cleanup was automatically run as part of this code change.
+## Selection and upload cancellation
 
-Automated tests mock MySQL and Supabase. They verify lifecycle state transitions and protection rules but do not prove connectivity, bucket policies, object visibility or Gemini processing in a live environment.
+Clearing a selected source in the interface only clears the selection; it does not delete the stored PDF.
+
+If an upload is still transferring, cancelling it aborts the browser upload and cancels its pending upload intent. This is separate from the delayed cleanup process for completed source PDFs.
+
+## Safe cleanup
+
+The scheduled cleanup worker uses a shared scheduler lock and can resume after a server restart. Before removing an object, cleanup verifies ownership and references, downloads a rollback copy, removes the cloud object, and then tombstones the MySQL file record.
+
+The process is designed to be idempotent. Storage reconciliation is available for investigation and is report-only for uncertain objects; it does not automatically purge them.
+
+## Schema changes
+
+The lifecycle schema change is defined in:
+
+`database/migrations/2026_11_09_temporary_teacher_pdf_lifecycle.sql`
+
+It expands `files.status`, adds `files.cleanup_after`, and adds an index for due cleanup. Review the migration and the target database state before applying it. Follow [Database Migrations](DATABASE_MIGRATIONS.md); do not skip earlier migrations or apply changes to production without a verified backup.
+
+## Verification limits
+
+Automated tests mock MySQL and Supabase. They cover lifecycle transitions and protection rules, but do not prove live bucket policies, object visibility, provider connectivity, or real Gemini processing. Use an isolated integration environment for those checks.

@@ -1,39 +1,81 @@
-# Database migrations
+# Database Migrations
 
-Assessly migrations are explicit operator actions. The backend does not apply them at startup.
+This guide explains how to inspect and apply the versioned SQL migrations included with Assessly.
 
-## Review and apply
+**Important:** Migration commands can change database structure or data. Do not run them against a production database until you have reviewed the SQL, taken a verified backup, and tested the procedure on a disposable copy.
 
-1. Take a verified MySQL backup and confirm the restore procedure before changing a production database.
-2. Configure the backend database environment variables in the deployment environment. Never put service credentials in frontend variables.
-3. Inspect migration state without changing schema or data:
+## How migrations work
 
-   ```powershell
-   npm run db:migrations --workspace backend -- status
-   ```
+- Migration files are stored in `database/migrations/` and are applied in filename order.
+- The backend does **not** automatically apply production migrations at startup.
+- The migration runner checks the live schema for known effects and records applied file checksums in `schema_migrations`.
+- If an earlier migration is pending or partially applied, the runner stops rather than silently skipping it.
+- MySQL DDL can implicitly commit. A SQL transaction in a migration file is not a replacement for a tested backup and restore plan.
 
-4. Review the SQL file and the reported schema state. Apply only one named migration at a time:
+## Current migration sequence
+
+Review each SQL file before applying it.
+
+| Migration | Main purpose |
+|---|---|
+| `2026_11_05_disable_monetization.sql` | Deactivates existing platform plans and changes active/trial subscriptions to cancelled. Payment, subscription, plan, and AI-usage history is retained. |
+| `2026_11_06_data_integrity_retention.sql` | Preserves the source PDF name in AI generation history, allows source-file references to be cleared safely, and adds a safe nullable attachment reference for student answers. |
+| `2026_11_07_ai_studio_file_state.sql` | Adds file status tracking and an owner/status/type lookup index. |
+| `2026_11_08_gemini_job_fencing.sql` | Adds a claim token used to fence AI generation jobs. |
+| `2026_11_09_temporary_teacher_pdf_lifecycle.sql` | Adds teacher PDF lifecycle states, a cleanup deadline, and an index for due cleanup. |
+| `2026_11_10_remove_class_archive_functionality.sql` | Converts legacy class rows marked `archived` to `active`; it does not delete class history. |
+| `2026_11_11_ai_generation_cancellation.sql` | Adds the `cancelled` state to AI generation jobs. |
+| `2026_11_12_teacher_controlled_retakes.sql` | Adds retake-result policy, submission deadline fields, and the assessment retake-grant table. |
+
+A checked-in database dump may already contain some migration effects. Do not use the dump's filename or creation date as proof of the schema on a target server. Use the status command against the database you intend to change.
+
+## Inspect migration state
+
+Run from the repository root with the backend environment configured:
+
+```powershell
+npm run db:migrations --workspace backend -- status
+```
+
+The `status` command is intended to inspect the database without applying migration SQL. It reports whether the migration history table is present and shows each migration as recorded, applied, pending, partial, or unknown based on the checks implemented by the runner.
+
+Review the output carefully. A partially applied or unknown migration requires manual schema investigation. Do not attempt to resolve it by editing historical SQL files.
+
+## Apply one named migration
+
+1. Use a disposable database cloned from the target environment.
+2. Verify that the backup can be restored.
+3. Review the migration SQL and the corresponding schema checks in `backend/scripts/migrations.js`.
+4. Apply only the specific migration you intend to run:
 
    ```powershell
    npm run db:migrations --workspace backend -- apply 2026_11_05_disable_monetization.sql
    ```
 
-5. Run `status` again and compare the outcome with the deployment checklist.
+5. Run the status command again and verify the result.
+6. Repeat for later migrations only after all earlier migrations are recorded or their complete schema effects are verified.
 
-The runner creates `schema_migrations` only when an explicit `apply` command is used. It stores each file's SHA-256 checksum and refuses to continue if a previously recorded file has changed. Before applying an unrecorded migration, it inspects known schema effects; if the complete effect is already present, it records the migration as adopted without replaying its SQL. Partial effects stop for manual review. Migration SQL may contain DDL, which MySQL can implicitly commit, so a backup remains necessary even when a file contains transaction statements.
+The example above is illustrative; replace the filename with the reviewed migration you intend to apply. The runner does not apply every migration automatically.
 
-The `2026_11_05_disable_monetization.sql` migration deactivates old plans and cancels active/trial subscriptions while retaining payment, plan, subscription and AI usage history. Later migrations add AI source-history retention, PDF lifecycle state, generation-job fencing, normalize legacy class statuses, and add the `cancelled` AI generation-job state. `2026_11_10_remove_class_archive_functionality.sql` only updates rows with the legacy `archived` status to `active`; it does not alter class relationships or audit logs. Do not drop historical tables or run this tool automatically during deployment.
+## What the runner protects
 
-To enable teacher cancellation of queued or processing AI jobs, review and explicitly apply:
+The runner:
 
-```powershell
-npm run db:migrations --workspace backend -- apply 2026_11_11_ai_generation_cancellation.sql
-```
+- Checks migration filenames against the files in `database/migrations/`.
+- Calculates a SHA-256 checksum and stops if an already-recorded migration file has changed.
+- Checks known schema effects before applying a migration.
+- Stops when the requested migration is partially applied or its state is unknown.
+- Records a migration as adopted when its full expected effect is already present.
+- Creates `schema_migrations` only during an explicit apply operation.
 
-The migration only extends the `ai_generation_jobs.status` enum and preserves every row. The runner verifies the enum before recording the migration. For rollback, stop accepting cancellation requests and deploy compatible application code while keeping the enum extension. Do not downgrade the enum while any job has `status='cancelled'`; retaining this harmless extra enum value avoids changing job history.
+These checks reduce accidental reapplication, but they do not replace an operator's review of SQL, data impact, backups, or restore readiness.
 
-The checked-in `database/assessly.sql` dump already includes some later schema effects. The runner inspects the live schema and adopts those effects when all required columns, indexes and foreign-key rules are present. It does not use the dump's generation date as proof of the live database state.
+## Recovery and operating rules
 
-## Current verification limits
+- Never delete or rewrite a migration that has already been applied in a shared environment.
+- Do not manually edit historical migration records to silence a checksum or schema error.
+- If the runner reports a partial or unknown state, stop and compare the live schema with the migration and its expected effects.
+- Do not downgrade enum values or remove columns while application data may still depend on them.
+- Keep a record of the target database, backup identifier, migration filename, command output, and verification result.
 
-The configured `assessly` database was inspected read-only using the migration status runner and `npm run db:inspect-class-status-migration --workspace backend`. The migration history table is absent; earlier data-retention and AI file-state migrations report partial. The database currently contains one active class, no archived classes, and two prior class archive/restore audit rows. No migration was applied. Resolve/reconcile the earlier partial migrations before applying later migrations, and test the status/adoption/apply path against a disposable database cloned from production before any production change.
+For the broader release process, see [Testing and Release Checklist](TESTING_AND_RELEASE_CHECKLIST.md) and [Release Readiness Review](RELEASE_READINESS_PHASE5.md).
