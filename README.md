@@ -1,170 +1,86 @@
 # Assessly
 
 ### Smarter Assessments. Simpler Learning.
-<<<<<<< HEAD
 
-**Assessly** is an AI-powered assessment management platform designed to make the assessment process easier for teachers and students.
+**Assessly** is an AI-powered assessment management platform designed to simplify academic assessment for teachers and students.
 
-It provides a centralized environment where teachers can prepare questions, create assessments and manage student evaluations, while students can access and complete their assigned assessments.
+It provides a centralized environment where teachers can generate questions, manage question banks, create assessments, assign them to students, and evaluate submissions. Students get a dedicated portal to access assessments, submit answers, and track their academic progress.
 
-By combining AI-assisted question generation with a role-based assessment system, Assessly aims to reduce manual work and make academic assessment more organised and efficient.
-
----
-
-## What makes Assessly different?
-
-- **AI-Powered Question Generation:** Generate assessment questions using Google's Gemini AI.
-- **Centralized Question Bank:** Organise and manage questions for future assessments.
-- **Assessment Management:** Create assessment papers and distribute them to students.
-- **Separate User Experiences:** Dedicated teacher and student workflows with role-based access control.
-- **Automated Evaluation:** Support automatic evaluation of objective questions.
-- **Teacher-Assisted Evaluation:** Allow teachers to review and evaluate descriptive answers.
-- **Secure File Management:** Store uploaded PDFs and answer attachments using private Supabase Storage.
-- **Email OTP Authentication:** Support email-based OTP verification.
-
-## How does it work?
-
-### For Teachers
-
-Teachers can use Assessly to manage the assessment creation and evaluation process.
-
-- Generate questions with AI assistance.
-- Organise questions in a question bank.
-- Create and configure assessment papers.
-- Assign assessments to students.
-- Review and evaluate descriptive responses.
-
-### For Students
-
-Students get a dedicated portal for their academic assessments.
-
-- Access assigned assessments.
-- Attempt available questions.
-- Submit assessment responses.
-- Participate in the assessment process through their student account.
+By combining AI-assisted question generation with structured assessment management, Assessly aims to make academic workflows more efficient, organised, and accessible.
 
 ---
 
-## Technology Stack
+## Key Features
 
-Assessly is developed using a modern full-stack JavaScript architecture.
-
-| Layer | Technologies |
-|---|---|
-| Frontend | React.js, Vite |
-| Backend | Node.js, Express.js |
-| Database | MySQL |
-| File Storage | Supabase Storage |
-| AI Integration | Google Gemini |
-| Authentication | JWT, Email OTP |
-| Email Service | SMTP |
-
-The application follows a monolithic architecture, with teacher and student permissions enforced by the backend API.
+- **AI-Powered Question Generation** — Generate questions from uploaded PDF materials using Google Gemini.
+- **Question Bank Management** — Create, organise, edit, and manage reusable questions.
+- **Assessment Creation** — Build structured assessment papers using selected questions.
+- **Class Management** — Create classes, manage student membership, and distribute assessments.
+- **Student Assessment Portal** — Access assigned assessments and submit responses.
+- **Automated Evaluation** — Automatically evaluate supported objective question types.
+- **Manual Evaluation** — Allow teachers to review descriptive answers and award marks.
+- **Results and Performance** — Manage assessment results, feedback, and student performance records.
+- **Secure File Management** — Handle PDF resources and answer attachments through private Supabase Storage.
+- **Email OTP Authentication** — Support account verification through email-based OTP authentication.
 
 ---
 
-## Project Structure
+## Platform Overview
 
-```text
-Assessly/
-├── backend/       # Express server and API
-├── frontend/      # React application
-├── database/      # MySQL schema and migrations
-├── docs/          # Technical documentation
-├── package.json
-└── README.md
-```
+### Teacher Portal
 
----
+A dedicated workspace for managing academic assessment activities.
 
-# Getting Started
+- AI-assisted question generation.
+- Question bank organisation.
+- Assessment paper creation and configuration.
+- Class and student management.
+- Assessment assignment and publication.
+- Submission review and manual grading.
+- Result publication and evaluation management.
 
-Want to explore or run Assessly locally? Follow the instructions below.
-=======
->>>>>>> 1b69453 (Improve backend and project documentation)
+### Student Portal
 
-**Assessly** is an AI-powered assessment management platform designed to make the assessment process easier for teachers and students.
+A dedicated environment for students to participate in assessments.
 
-<<<<<<< HEAD
-- Node.js 20 or newer
-- npm
-- MySQL 8 or compatible MariaDB
-- Supabase account and private Storage bucket
-- Gemini API key (optional for non-AI workflows)
-- SMTP credentials for email OTP delivery
-
-## Installation
-
-=======
-It provides a centralized environment where teachers can prepare questions, create assessments and manage student evaluations, while students can access and complete their assigned assessments.
-
-By combining AI-assisted question generation with a role-based assessment system, Assessly aims to reduce manual work and make academic assessment more organised and efficient.
-
----
-
-## What makes Assessly different?
-
-- **AI-Powered Question Generation:** Generate assessment questions using Google's Gemini AI.
-- **Centralized Question Bank:** Organise and manage questions for future assessments.
-- **Assessment Management:** Create assessment papers and distribute them to students.
-- **Separate User Experiences:** Dedicated teacher and student workflows with role-based access control.
-- **Automated Evaluation:** Support automatic evaluation of objective questions.
-- **Teacher-Assisted Evaluation:** Allow teachers to review and evaluate descriptive answers.
-- **Secure File Management:** Store uploaded PDFs and answer attachments using private Supabase Storage.
-- **Email OTP Authentication:** Support email-based OTP verification.
-
-## How does it work?
-
-### For Teachers
-
-Teachers can use Assessly to manage the assessment creation and evaluation process.
-
-- Generate questions with AI assistance.
-- Organise questions in a question bank.
-- Create and configure assessment papers.
-- Assign assessments to students.
-- Review and evaluate descriptive responses.
-
-### For Students
-
-Students get a dedicated portal for their academic assessments.
-
-- Access assigned assessments.
-- Attempt available assessments.
-- Submit assessment responses.
-- Participate in the assessment process through their student account.
+- View assigned assessments.
+- Access assessment instructions and questions.
+- Submit answers and supporting attachments.
+- Track submissions and available results.
+- View published marks and teacher feedback.
 
 ---
 
 ## Technology Stack
 
-Assessly is developed using a modern full-stack JavaScript architecture.
+Assessly is built using a full-stack JavaScript architecture with integrated AI and cloud services.
 
-| Layer | Technologies |
-|---|---|
-| Frontend | React.js, Vite |
-| Backend | Node.js, Express.js |
-| Database | MySQL |
-| File Storage | Supabase Storage |
-| AI Integration | Google Gemini |
-| Authentication | JWT, Email OTP |
-| Email Service | SMTP |
+| Layer          | Technologies        |
+| -------------- | ------------------- |
+| Frontend       | React.js, Vite      |
+| Backend        | Node.js, Express.js |
+| Database       | MySQL               |
+| File Storage   | Supabase Storage    |
+| AI Integration | Google Gemini       |
+| Authentication | JWT, Email OTP      |
+| Email Service  | SMTP                |
 
-The application follows a monolithic architecture, with teacher and student permissions enforced by the backend API.
+**Architecture:** Monolithic application with centralized API-based authentication, authorization, and resource ownership validation.
 
 ---
 
-## Project Structure
+## Project Architecture
 
 ```text
 Assessly/
-├── backend/       # Express server, API routes, and services
-│   └── README.md  # Backend architecture and developer guide
-├── frontend/      # React application
-├── database/      # MySQL schema and migrations
-├── docs/          # Technical documentation
-│   └── README.md  # Documentation index
+│
+├── backend/          # Server, APIs and business logic
+├── frontend/         # React-based user interface
+├── database/         # Database schema and migrations
+├── docs/             # Technical documentation
+│
 ├── package.json
+├── package-lock.json
 └── README.md
 ```
 
@@ -172,20 +88,19 @@ Assessly/
 
 ## Getting Started
 
-Want to explore or run Assessly locally? Follow the instructions below.
+Assessly can be set up locally for development and testing.
 
-### Requirements
+### Prerequisites
 
 - Node.js 20 or newer
 - npm
 - MySQL 8 or compatible MariaDB
-- Supabase account and private Storage bucket
-- Gemini API key (optional for non-AI workflows)
-- SMTP credentials for email OTP delivery
+- Supabase account with a private Storage bucket
+- Google Gemini API key for AI features
+- SMTP credentials for email delivery
 
 ### Installation
 
->>>>>>> 1b69453 (Improve backend and project documentation)
 Clone the repository:
 
 ```bash
@@ -193,57 +108,44 @@ git clone https://github.com/subhdeeep/Assesslyy.git
 cd Assesslyy
 ```
 
-Install dependencies and create local environment files:
+Install project dependencies:
+
+```bash
+npm install
+```
+
+Create local environment files:
 
 ```powershell
-npm install
 Copy-Item backend/.env.example backend/.env
 Copy-Item frontend/.env.example frontend/.env
 ```
 
-Configure the environment variables in the respective files.
+Configure the required environment variables and database connection.
 
-Set up your MySQL database using:
+Import the database schema from:
 
 ```text
 database/assessly.sql
 ```
 
-Check database migration status:
-
-```bash
-npm run db:migrations --workspace backend -- status
-```
-
-<<<<<<< HEAD
-Read the database migration guide before applying any migrations:
-
-[Database Migration Guide](docs/DATABASE_MIGRATIONS.md)
-
-## Run the Application
-
-=======
-Read the [Database Migration Guide](docs/DATABASE_MIGRATIONS.md) before applying any migrations.
+Review the database migration instructions before applying any migrations.
 
 ### Run the Application
 
->>>>>>> 1b69453 (Improve backend and project documentation)
-Start the frontend and backend together:
+Start the application services using:
 
 ```bash
 npm run dev
 ```
 
-**Local Development URLs**
-
-- Frontend: http://localhost:5173
-- Backend Health Check: http://localhost:5000/api/health
+For backend configuration, database setup, and additional development instructions, refer to the dedicated developer documentation.
 
 ---
 
 ## Testing and Build
 
-Run the automated tests:
+Run automated tests:
 
 ```bash
 npm test
@@ -255,61 +157,57 @@ Build the frontend:
 npm run build
 ```
 
-For complete testing instructions, see the [Testing and Release Checklist](docs/TESTING_AND_RELEASE_CHECKLIST.md).
+Run code-quality checks:
+
+```bash
+npm run lint
+```
+
+Refer to the [Testing and Release Checklist](docs/TESTING_AND_RELEASE_CHECKLIST.md) for detailed verification procedures.
 
 ---
 
-<<<<<<< HEAD
 ## Documentation
 
-For additional technical information:
+Explore the technical documentation:
 
-- [API Documentation](docs/API.md)
-- [Database Migration Guide](docs/DATABASE_MIGRATIONS.md)
-- [Testing and Release Checklist](docs/TESTING_AND_RELEASE_CHECKLIST.md)
-- [Release Readiness Report](docs/RELEASE_READINESS_PHASE5.md)
-
----
-
-## Security
-
-Security is an important part of Assessly's architecture.
-
-=======
-## Developer Documentation
-
-- [Backend Architecture and Guide](backend/README.md)
-- [Documentation Index](docs/README.md)
-- [API Reference](docs/API.md)
-- [Database Migrations](docs/DATABASE_MIGRATIONS.md)
-- [Temporary Teacher PDF Lifecycle](docs/TEMPORARY_PDF_LIFECYCLE.md)
-- [Testing and Release Checklist](docs/TESTING_AND_RELEASE_CHECKLIST.md)
-- [Release Readiness Review](docs/RELEASE_READINESS_PHASE5.md)
+| Document                                                   | Description                                    |
+| ---------------------------------------------------------- | ---------------------------------------------- |
+| [Backend Guide](backend/README.md)                         | Backend architecture and configuration         |
+| [Documentation Index](docs/README.md)                      | Complete documentation overview                |
+| [API Reference](docs/API.md)                               | API routes and access control                  |
+| [Database Migrations](docs/DATABASE_MIGRATIONS.md)         | Database schema updates                        |
+| [PDF Lifecycle](docs/TEMPORARY_PDF_LIFECYCLE.md)           | Teacher PDF storage and cleanup                |
+| [Testing Checklist](docs/TESTING_AND_RELEASE_CHECKLIST.md) | Testing and release verification               |
+| [Release Readiness](docs/RELEASE_READINESS_PHASE5.md)      | Technical review and deployment considerations |
 
 ---
 
-## Security
+## Security and Access Control
 
 Security is an important part of Assessly's architecture.
 
->>>>>>> 1b69453 (Improve backend and project documentation)
-- Teacher and student authorization is enforced by the backend.
-- Uploaded files are managed through private Supabase Storage.
-- Sensitive environment variables remain on the backend.
-- JWT-based authentication protects restricted API endpoints.
-- File access is subject to ownership checks.
+- Backend-enforced teacher and student role authorization.
+- JWT-based authentication and session validation.
+- Resource ownership checks for protected operations.
+- Private Supabase Storage for uploaded documents.
+- Backend-only management of sensitive API credentials.
+- Protected assessment answer keys and result-release workflows.
 
-**Never commit `.env` files, API keys, database credentials or other sensitive information to the repository.**
+**Security Note:** Never commit `.env` files, API keys, database credentials, or other sensitive information to the repository.
 
 ---
 
 ## Project Information
 
-**Project:** Assessly V20  
-**Category:** AI-Powered Assessment Management System  
-**Architecture:** Full-Stack Monolithic Application  
-**Repository:** [GitHub – Assessly](https://github.com/subhdeeep/Assesslyy)
+| Attribute    | Details                                                     |
+| ------------ | ----------------------------------------------------------- |
+| Project Name | Assessly                                                    |
+| Version      | V20                                                         |
+| Category     | AI-Powered Assessment Management System                     |
+| Architecture | Full-Stack Monolithic Application                           |
+| Repository   | [GitHub – Assessly](https://github.com/subhdeeep/Assesslyy) |
 
 ---
 
-*Assessly — Making academic assessment more organised, accessible and efficient.*
+_Assessly — Making academic assessment more organised, accessible, and efficient._
