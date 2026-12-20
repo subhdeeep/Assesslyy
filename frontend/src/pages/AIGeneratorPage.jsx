@@ -512,11 +512,31 @@ export default function AIGeneratorPage({ onToast }) {
       let result = null;
 
       let cancellationObserved = false;
+      let consecutivePollFailures = 0;
 
       for (let attempt = 0; attempt < 360; attempt += 1) {
         await new Promise((resolve) => setTimeout(resolve, 3000));
 
-        result = await api.get(`/ai/generate-questions/${encodeURIComponent(job.jobId)}`, { timeout: 15000 });
+        try {
+          result = await api.get(`/ai/generate-questions/${encodeURIComponent(job.jobId)}`, {
+            timeout: 30000,
+          });
+
+          consecutivePollFailures = 0;
+        } catch (pollError) {
+          const retryable = !pollError.status || pollError.status >= 500;
+
+          if (!retryable || ++consecutivePollFailures > 5) {
+            throw pollError;
+          }
+
+          setGenerationFeedback({
+            type: 'processing',
+            message: 'Connection interrupted. Checking generation status again...',
+          });
+
+          continue;
+        }
 
         if (result?.status === 'queued')
           setGenerationFeedback({ type: 'processing', message: 'Your PDF is queued for Gemini processing…' });
