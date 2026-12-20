@@ -455,71 +455,281 @@ router.post('/assessment/:assessmentId/retake-all', async (req, res, next) => {
   } finally { conn.release(); }
 });
 
+
 router.get('/assessment/:assessmentId/submissions', async (req, res, next) => {
   try {
+    const assessmentId = req.params.assessmentId;
+
+    // Assessment information and assigned classes
     const assessment = (await query(`
-      SELECT a.id,a.title,a.total_marks,a.status,a.retake_result_policy,
-             COALESCE(GROUP_CONCAT(DISTINCT c.name ORDER BY c.name SEPARATOR ', '),'') class_name
+      SELECT
+        a.id,
+        a.title,
+        a.total_marks,
+        a.status,
+        a.retake_result_policy,
+        COALESCE(
+          (
+            SELECT GROUP_CONCAT(
+              DISTINCT c.name ORDER BY c.name SEPARATOR ', '
+            )
+            FROM assessment_classes ac
+            JOIN classes c ON c.id=ac.class_id
+            WHERE ac.assessment_id=a.id
+          ),
+          ''
+        ) AS class_name
       FROM assessments a
-      JOIN assessment_classes ac ON ac.assessment_id=a.id
-      JOIN classes c ON c.id=ac.class_id
       WHERE a.id=? AND a.teacher_id=?
-      GROUP BY a.id
-    `, [req.params.assessmentId, req.user.id]))[0];
-    if (!assessment) return res.status(404).json({ message: 'Assessment not found' });
+      LIMIT 1
+    `, [assessmentId, req.user.id]))[0];
 
+    if (!assessment) {
+      return res.status(404).json({ message: 'Assessment not found.' });
+    }
+
+    // Latest submission and evaluation details for each enrolled student
     const rows = await query(`
-      SELECT cm.student_id,sp.full_name student_name,u.email,
-             s.id submission_id,s.status submission_status,s.attempt_number,s.started_at,s.submitted_at,
-             (SELECT COUNT(*) FROM submissions sx WHERE sx.assessment_id=? AND sx.student_id=cm.student_id) attempt_count,
-             EXISTS(SELECT 1 FROM assessment_retake_grants rg
-               WHERE rg.assessment_id=? AND rg.student_id=cm.student_id
-                 AND rg.attempt_number=COALESCE(s.attempt_number,0)+1 AND rg.used_at IS NULL) retake_available,
-             COALESCE(SUM(CASE WHEN e.is_auto_graded=1 AND e.graded=1 THEN e.awarded_marks ELSE 0 END),0) auto_score,
-             COALESCE(SUM(CASE WHEN e.graded=1 THEN e.awarded_marks ELSE 0 END),0) graded_score,
-             COUNT(CASE WHEN e.graded=0 THEN 1 END) pending_count,
-             r.id result_id,r.obtained_marks,r.percentage,r.published_at
-      FROM assessment_classes ac
-      JOIN class_members cm ON cm.class_id=ac.class_id AND cm.status='active'
-      JOIN users u ON u.id=cm.student_id AND u.role='student' AND u.status='active'
-      JOIN student_profiles sp ON sp.user_id=cm.student_id
-      LEFT JOIN submissions s ON s.id=(
-        SELECT sx.id FROM submissions sx
-        WHERE sx.assessment_id=? AND sx.student_id=cm.student_id
-        ORDER BY sx.attempt_number DESC LIMIT 1
-      )
-      LEFT JOIN evaluations e ON e.submission_id=s.id
-      LEFT JOIN results r ON r.submission_id=s.id AND r.published_at IS NOT NULL
-      WHERE ac.assessment_id=?
-      GROUP BY cm.student_id,sp.full_name,u.email,s.id,s.status,s.attempt_number,s.started_at,s.submitted_at,r.id,r.obtained_marks,r.percentage,r.published_at
-      ORDER BY sp.full_name
-    `, [assessment.id, assessment.id, assessment.id, assessment.id]);
+      SELECT DISTINCT
+        cm.student_id,
+        sp.full_name AS student_name,
+        u.email,
 
+        (SELECT sx.id
+         FROM submissions sx
+         WHERE sx.assessment_id=? AND sx.student_id=cm.student_id
+         ORDER BY sx.attempt_number DESC, sx.id DESC
+         LIMIT 1) AS submission_id,
+
+        (SELECT sx.status
+         FROM submissions sx
+         WHERE sx.assessment_id=? AND sx.student_id=cm.student_id
+         ORDER BY sx.attempt_number DESC, sx.id DESC
+         LIMIT 1) AS submission_status,
+
+        (SELECT sx.attempt_number
+         FROM submissions sx
+         WHERE sx.assessment_id=? AND sx.student_id=cm.student_id
+         ORDER BY sx.attempt_number DESC, sx.id DESC
+         LIMIT 1) AS attempt_number,
+
+        (SELECT sx.started_at
+         FROM submissions sx
+         WHERE sx.assessment_id=? AND sx.student_id=cm.student_id
+         ORDER BY sx.attempt_number DESC, sx.id DESC
+         LIMIT 1) AS started_at,
+
+        (SELECT sx.submitted_at
+         FROM submissions sx
+         WHERE sx.assessment_id=? AND sx.student_id=cm.student_id
+         ORDER BY sx.attempt_number DESC, sx.id DESC
+         LIMIT 1) AS submitted_at,
+
+        (SELECT COUNT(*)
+         FROM submissions sx
+         WHERE sx.assessment_id=? AND sx.student_id=cm.student_id
+        ) AS attempt_count,
+
+        EXISTS(
+          SELECT 1
+          FROM assessment_retake_grants rg
+          WHERE rg.assessment_id=?
+            AND rg.student_id=cm.student_id
+            AND rg.attempt_number=COALESCE(
+              (
+                SELECT MAX(sx.attempt_number)
+                FROM submissions sx
+                WHERE sx.assessment_id=? AND sx.student_id=cm.student_id
+              ), 0
+            ) + 1
+            AND rg.used_at IS NULL
+        ) AS retake_available,
+
+        COALESCE(
+          (
+            SELECT SUM(
+              CASE WHEN e.is_auto_graded=1 AND e.graded=1
+              THEN e.awarded_marks ELSE 0 END
+            )
+            FROM evaluations e
+            WHERE e.submission_id=(
+              SELECT sx.id
+              FROM submissions sx
+              WHERE sx.assessment_id=? AND sx.student_id=cm.student_id
+              ORDER BY sx.attempt_number DESC, sx.id DESC
+              LIMIT 1
+            )
+          ), 0
+        ) AS auto_score,
+
+        COALESCE(
+          (
+            SELECT SUM(
+              CASE WHEN e.graded=1 THEN e.awarded_marks ELSE 0 END
+            )
+            FROM evaluations e
+            WHERE e.submission_id=(
+              SELECT sx.id
+              FROM submissions sx
+              WHERE sx.assessment_id=? AND sx.student_id=cm.student_id
+              ORDER BY sx.attempt_number DESC, sx.id DESC
+              LIMIT 1
+            )
+          ), 0
+        ) AS graded_score,
+
+        (
+          SELECT COUNT(*)
+          FROM evaluations e
+          WHERE e.submission_id=(
+            SELECT sx.id
+            FROM submissions sx
+            WHERE sx.assessment_id=? AND sx.student_id=cm.student_id
+            ORDER BY sx.attempt_number DESC, sx.id DESC
+            LIMIT 1
+          )
+          AND e.graded=0
+        ) AS pending_count,
+
+        (SELECT r.id
+         FROM results r
+         WHERE r.submission_id=(
+           SELECT sx.id
+           FROM submissions sx
+           WHERE sx.assessment_id=? AND sx.student_id=cm.student_id
+           ORDER BY sx.attempt_number DESC, sx.id DESC
+           LIMIT 1
+         )
+         AND r.published_at IS NOT NULL
+         ORDER BY r.id DESC
+         LIMIT 1) AS result_id,
+
+        (SELECT r.obtained_marks
+         FROM results r
+         WHERE r.submission_id=(
+           SELECT sx.id
+           FROM submissions sx
+           WHERE sx.assessment_id=? AND sx.student_id=cm.student_id
+           ORDER BY sx.attempt_number DESC, sx.id DESC
+           LIMIT 1
+         )
+         AND r.published_at IS NOT NULL
+         ORDER BY r.id DESC
+         LIMIT 1) AS obtained_marks,
+
+        (SELECT r.percentage
+         FROM results r
+         WHERE r.submission_id=(
+           SELECT sx.id
+           FROM submissions sx
+           WHERE sx.assessment_id=? AND sx.student_id=cm.student_id
+           ORDER BY sx.attempt_number DESC, sx.id DESC
+           LIMIT 1
+         )
+         AND r.published_at IS NOT NULL
+         ORDER BY r.id DESC
+         LIMIT 1) AS percentage,
+
+        (SELECT r.published_at
+         FROM results r
+         WHERE r.submission_id=(
+           SELECT sx.id
+           FROM submissions sx
+           WHERE sx.assessment_id=? AND sx.student_id=cm.student_id
+           ORDER BY sx.attempt_number DESC, sx.id DESC
+           LIMIT 1
+         )
+         AND r.published_at IS NOT NULL
+         ORDER BY r.id DESC
+         LIMIT 1) AS published_at
+
+      FROM assessment_classes ac
+      JOIN class_members cm
+        ON cm.class_id=ac.class_id AND cm.status='active'
+      JOIN users u
+        ON u.id=cm.student_id
+        AND u.role='student'
+        AND u.status='active'
+      JOIN student_profiles sp
+        ON sp.user_id=cm.student_id
+
+      WHERE ac.assessment_id=?
+      ORDER BY sp.full_name
+    `, Array(16).fill(assessment.id));
+
+    // All attempts, without outer GROUP BY
     const attempts = await query(`
-      SELECT s.id submission_id,s.student_id,s.attempt_number,s.status submission_status,s.started_at,s.submitted_at,
-             COALESCE(SUM(CASE WHEN e.is_auto_graded=1 AND e.graded=1 THEN e.awarded_marks ELSE 0 END),0) auto_score,
-             COUNT(CASE WHEN e.graded=0 THEN 1 END) pending_count,
-             r.id result_id,r.obtained_marks,r.percentage,r.published_at
+      SELECT
+        s.id AS submission_id,
+        s.student_id,
+        s.attempt_number,
+        s.status AS submission_status,
+        s.started_at,
+        s.submitted_at,
+
+        COALESCE(
+          (
+            SELECT SUM(
+              CASE WHEN e.is_auto_graded=1 AND e.graded=1
+              THEN e.awarded_marks ELSE 0 END
+            )
+            FROM evaluations e
+            WHERE e.submission_id=s.id
+          ), 0
+        ) AS auto_score,
+
+        (
+          SELECT COUNT(*)
+          FROM evaluations e
+          WHERE e.submission_id=s.id AND e.graded=0
+        ) AS pending_count,
+
+        (SELECT r.id FROM results r
+         WHERE r.submission_id=s.id AND r.published_at IS NOT NULL
+         ORDER BY r.id DESC LIMIT 1) AS result_id,
+
+        (SELECT r.obtained_marks FROM results r
+         WHERE r.submission_id=s.id AND r.published_at IS NOT NULL
+         ORDER BY r.id DESC LIMIT 1) AS obtained_marks,
+
+        (SELECT r.percentage FROM results r
+         WHERE r.submission_id=s.id AND r.published_at IS NOT NULL
+         ORDER BY r.id DESC LIMIT 1) AS percentage,
+
+        (SELECT r.published_at FROM results r
+         WHERE r.submission_id=s.id AND r.published_at IS NOT NULL
+         ORDER BY r.id DESC LIMIT 1) AS published_at
+
       FROM submissions s
-      LEFT JOIN evaluations e ON e.submission_id=s.id
-      LEFT JOIN results r ON r.submission_id=s.id AND r.published_at IS NOT NULL
       WHERE s.assessment_id=?
-      GROUP BY s.id,r.id
-      ORDER BY s.student_id,s.attempt_number DESC
+      ORDER BY s.student_id, s.attempt_number DESC, s.id DESC
     `, [assessment.id]);
+
     const attemptsByStudent = new Map();
+
     for (const attempt of attempts) {
       const key = String(attempt.student_id);
-      if (!attemptsByStudent.has(key)) attemptsByStudent.set(key, []);
+
+      if (!attemptsByStudent.has(key)) {
+        attemptsByStudent.set(key, []);
+      }
+
       attemptsByStudent.get(key).push(attempt);
     }
+
     const submissions = rows.map(row => ({
       ...row,
       attempts: attemptsByStudent.get(String(row.student_id)) || []
     }));
+
     res.json({ assessment, submissions });
-  } catch (e) { next(e); }
+
+  } catch (e) {
+    console.error('[ASSESSMENT SUBMISSIONS ERROR]', e);
+    next(e);
+  }
 });
+
 
 
 router.get('/pending', async (req, res, next) => {
