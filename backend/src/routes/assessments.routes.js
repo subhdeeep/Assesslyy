@@ -68,60 +68,205 @@ async function attachTargets(assessment) {
   return assessment;
 }
 
+
 router.get('/', async (req, res, next) => {
   try {
     let rows;
+
     if (req.user.role === 'teacher') {
       rows = await query(`
-        SELECT a.id,a.class_id,a.title,a.total_marks,a.deadline,a.start_at,a.duration_minutes,a.attempts_allowed,at.name assessment_type_name,
-               a.randomize_questions,a.randomize_options,a.negative_marking,a.auto_submit,a.result_visibility,a.status,a.created_at,
-               COALESCE(GROUP_CONCAT(DISTINCT tc.name ORDER BY tc.name SEPARATOR ', '),c.name,'Unassigned') class_name,
-               COUNT(DISTINCT tc.id) target_class_count,
-               COALESCE(GROUP_CONCAT(DISTINCT tc.id ORDER BY tc.id SEPARATOR ','),CAST(a.class_id AS CHAR)) class_ids_csv,
-               COUNT(DISTINCT aq.id) question_count,
-               COUNT(DISTINCT s.id) submission_count
+        SELECT
+          a.id,
+          a.class_id,
+          a.title,
+          a.total_marks,
+          a.deadline,
+          a.start_at,
+          a.duration_minutes,
+          a.attempts_allowed,
+          at.name AS assessment_type_name,
+          a.randomize_questions,
+          a.randomize_options,
+          a.negative_marking,
+          a.auto_submit,
+          a.result_visibility,
+          a.status,
+          a.created_at,
+
+          COALESCE(
+            (
+              SELECT GROUP_CONCAT(
+                DISTINCT tc.name ORDER BY tc.name SEPARATOR ', '
+              )
+              FROM assessment_classes ac
+              JOIN classes tc ON tc.id=ac.class_id
+              WHERE ac.assessment_id=a.id
+            ),
+            c.name,
+            'Unassigned'
+          ) AS class_name,
+
+          (
+            SELECT COUNT(DISTINCT ac.class_id)
+            FROM assessment_classes ac
+            WHERE ac.assessment_id=a.id
+          ) AS target_class_count,
+
+          COALESCE(
+            (
+              SELECT GROUP_CONCAT(
+                DISTINCT ac.class_id ORDER BY ac.class_id SEPARATOR ','
+              )
+              FROM assessment_classes ac
+              WHERE ac.assessment_id=a.id
+            ),
+            CAST(a.class_id AS CHAR)
+          ) AS class_ids_csv,
+
+          (
+            SELECT COUNT(*)
+            FROM assessment_questions aq
+            WHERE aq.assessment_id=a.id
+          ) AS question_count,
+
+          (
+            SELECT COUNT(*)
+            FROM submissions sub
+            WHERE sub.assessment_id=a.id
+          ) AS submission_count
+
         FROM assessments a
         LEFT JOIN assessment_types at ON at.id=a.assessment_type_id
         LEFT JOIN classes c ON c.id=a.class_id
-        LEFT JOIN assessment_classes ac ON ac.assessment_id=a.id
-        LEFT JOIN classes tc ON tc.id=ac.class_id
-        LEFT JOIN assessment_questions aq ON aq.assessment_id=a.id
-        LEFT JOIN submissions s ON s.assessment_id=a.id
-        WHERE a.teacher_id=? ${req.query.draftOnly === '1' ? "AND a.status='draft'" : ''}
-        GROUP BY a.id,c.name
-        ORDER BY a.created_at DESC`, [req.user.id]);
+
+        WHERE a.teacher_id=?
+        ${req.query.draftOnly === '1' ? "AND a.status='draft'" : ''}
+
+        ORDER BY a.created_at DESC
+      `, [req.user.id]);
+
     } else {
+      const userId = req.user.id;
+
       rows = await query(`
-        SELECT a.id,a.title,a.total_marks,a.start_at,a.deadline,a.duration_minutes,a.allow_early_access,a.status,a.created_at,
-               COALESCE(GROUP_CONCAT(DISTINCT c.name ORDER BY c.name SEPARATOR ', '),'') class_name,
-               COUNT(DISTINCT aq.id) question_count,
-               s.id submission_id,s.status submission_status,s.submitted_at,s.attempt_number,
-               (SELECT COUNT(*) FROM submissions sx WHERE sx.assessment_id=a.id AND sx.student_id=cm.student_id) attempt_count,
-               EXISTS(SELECT 1 FROM assessment_retake_grants rg
-                 WHERE rg.assessment_id=a.id AND rg.student_id=cm.student_id
-                   AND rg.attempt_number=COALESCE(s.attempt_number,0)+1 AND rg.used_at IS NULL) retake_available,
-               r.id result_id
+        SELECT
+          a.id,
+          a.title,
+          a.total_marks,
+          a.start_at,
+          a.deadline,
+          a.duration_minutes,
+          a.allow_early_access,
+          a.status,
+          a.created_at,
+
+          COALESCE(
+            (
+              SELECT GROUP_CONCAT(
+                DISTINCT c.name ORDER BY c.name SEPARATOR ', '
+              )
+              FROM assessment_classes ac
+              JOIN classes c ON c.id=ac.class_id
+              JOIN class_members cm
+                ON cm.class_id=ac.class_id
+                AND cm.student_id=?
+                AND cm.status='active'
+              WHERE ac.assessment_id=a.id
+            ),
+            ''
+          ) AS class_name,
+
+          (
+            SELECT COUNT(*)
+            FROM assessment_questions aq
+            WHERE aq.assessment_id=a.id
+          ) AS question_count,
+
+          s.id AS submission_id,
+          s.status AS submission_status,
+          s.submitted_at,
+          s.attempt_number,
+
+          (
+            SELECT COUNT(*)
+            FROM submissions sx
+            WHERE sx.assessment_id=a.id
+              AND sx.student_id=?
+          ) AS attempt_count,
+
+          EXISTS(
+            SELECT 1
+            FROM assessment_retake_grants rg
+            WHERE rg.assessment_id=a.id
+              AND rg.student_id=?
+              AND rg.attempt_number=COALESCE(s.attempt_number,0)+1
+              AND rg.used_at IS NULL
+          ) AS retake_available,
+
+          r.id AS result_id
+
         FROM assessments a
-        JOIN assessment_classes ac ON ac.assessment_id=a.id
-        JOIN classes c ON c.id=ac.class_id
-        JOIN class_members cm ON cm.class_id=c.id AND cm.student_id=? AND cm.status='active'
-        LEFT JOIN assessment_questions aq ON aq.assessment_id=a.id
+
         LEFT JOIN submissions s ON s.id=(
-          SELECT sx.id FROM submissions sx
-          WHERE sx.assessment_id=a.id AND sx.student_id=cm.student_id
-          ORDER BY sx.attempt_number DESC LIMIT 1
+          SELECT sx.id
+          FROM submissions sx
+          WHERE sx.assessment_id=a.id
+            AND sx.student_id=?
+          ORDER BY sx.attempt_number DESC, sx.id DESC
+          LIMIT 1
         )
-        LEFT JOIN results r ON r.submission_id=s.id AND r.published_at IS NOT NULL
-        WHERE a.status IN ('published','active','closed','evaluated','results_published')
-        GROUP BY a.id,s.id,s.status,s.submitted_at,s.attempt_number,cm.student_id,r.id
-        ORDER BY (CASE WHEN EXISTS(SELECT 1 FROM assessment_retake_grants rg
-          WHERE rg.assessment_id=a.id AND rg.student_id=cm.student_id
-            AND rg.attempt_number=COALESCE(s.attempt_number,0)+1 AND rg.used_at IS NULL) THEN 0 ELSE 1 END),
-          a.deadline IS NULL,a.deadline,a.created_at DESC`, [req.user.id]);
+
+        LEFT JOIN results r
+          ON r.submission_id=s.id
+          AND r.published_at IS NOT NULL
+
+        WHERE a.status IN (
+          'published',
+          'active',
+          'closed',
+          'evaluated',
+          'results_published'
+        )
+
+        AND EXISTS(
+          SELECT 1
+          FROM assessment_classes ac
+          JOIN class_members cm
+            ON cm.class_id=ac.class_id
+            AND cm.student_id=?
+            AND cm.status='active'
+          WHERE ac.assessment_id=a.id
+        )
+
+        ORDER BY
+          CASE WHEN EXISTS(
+            SELECT 1
+            FROM assessment_retake_grants rg
+            WHERE rg.assessment_id=a.id
+              AND rg.student_id=?
+              AND rg.attempt_number=COALESCE(s.attempt_number,0)+1
+              AND rg.used_at IS NULL
+          ) THEN 0 ELSE 1 END,
+          a.deadline IS NULL,
+          a.deadline,
+          a.created_at DESC
+      `, [
+        userId,
+        userId,
+        userId,
+        userId,
+        userId,
+        userId
+      ]);
     }
+
     res.json({ assessments: rows });
-  } catch (e) { next(e); }
+
+  } catch (e) {
+    next(e);
+  }
 });
+
 
 router.post('/', requireRole('teacher'), async (req, res, next) => {
   const conn = await pool.getConnection();
@@ -145,7 +290,7 @@ router.post('/', requireRole('teacher'), async (req, res, next) => {
     await conn.commit();
     transactionStarted = false;
     res.status(201).json({ id: r.insertId, classIds: selectedIds });
-  } catch (e) { if(transactionStarted)try{await conn.rollback()}catch{} next(e); }
+  } catch (e) { if (transactionStarted) try { await conn.rollback() } catch { } next(e); }
   finally { conn.release(); }
 });
 
@@ -184,7 +329,7 @@ router.post('/from-question-bank', requireRole('teacher'), async (req, res, next
     await conn.commit();
     res.status(201).json({ id: assessment.insertId, questionCount: bankRows.length, totalMarks: total });
   } catch (e) {
-    try { await conn.rollback(); } catch {}
+    try { await conn.rollback(); } catch { }
     next(e);
   } finally { conn.release(); }
 });
@@ -199,9 +344,9 @@ router.patch('/:id', requireRole('teacher'), async (req, res, next) => {
     const normalizedDuration = parseDurationMinutes(req.body.durationMinutes);
     assertChronological(startUtc, deadlineUtc);
     const totalMarks = Number(req.body.totalMarks);
-    const current = (await query('SELECT total_marks FROM assessments WHERE id=?',[req.params.id]))[0];
+    const current = (await query('SELECT total_marks FROM assessments WHERE id=?', [req.params.id]))[0];
     const typeCode = String(req.body.type || '').trim();
-    const assessmentType = typeCode ? (await query('SELECT id FROM assessment_types WHERE code=? LIMIT 1',[typeCode]))[0] : null;
+    const assessmentType = typeCode ? (await query('SELECT id FROM assessment_types WHERE code=? LIMIT 1', [typeCode]))[0] : null;
     await query(`UPDATE assessments SET assessment_type_id=COALESCE(?,assessment_type_id),title=COALESCE(?,title),description=COALESCE(?,description),start_at=?,deadline=?,duration_minutes=?,total_marks=?,attempts_allowed=?,randomize_questions=?,randomize_options=?,negative_marking=?,auto_submit=?,result_visibility=? WHERE id=?`, [assessmentType?.id || null, req.body.title ?? null, req.body.description ?? null, startUtc, deadlineUtc, normalizedDuration, Number.isFinite(totalMarks) && totalMarks > 0 ? totalMarks : Number(current?.total_marks || 0), Math.max(1, Math.min(10, Number(req.body.attemptsAllowed) || 1)), !!req.body.randomizeQuestions, !!req.body.randomizeOptions, !!req.body.negativeMarking, !!req.body.autoSubmit, ['immediate', 'teacher_publish', 'delayed'].includes(req.body.resultVisibility) ? req.body.resultVisibility : 'teacher_publish', req.params.id]);
     res.json({ ok: true });
   } catch (e) { next(e); }
@@ -247,7 +392,7 @@ router.post('/:id/questions', requireRole('teacher'), async (req, res, next) => 
     const a = (await query('SELECT id,status FROM assessments WHERE id=? AND teacher_id=?', [req.params.id, req.user.id]))[0];
     if (!a) return res.status(404).json({ message: 'Assessment not found' });
     if (a.status !== 'draft') return res.status(400).json({ message: 'Only draft assessments can be edited.' });
-    const { questionId, questionText, type='short_answer', difficulty='medium', correctAnswer='', explanation='', options=[], marks=1 } = req.body;
+    const { questionId, questionText, type = 'short_answer', difficulty = 'medium', correctAnswer = '', explanation = '', options = [], marks = 1 } = req.body;
     await conn.beginTransaction();
     let qid = questionId;
     if (!qid) {
@@ -410,7 +555,7 @@ router.post('/:id/publish', requireRole('teacher'), async (req, res, next) => {
     await conn.commit();
     res.json({ ok: true, classCount: classIds.length, questionCount, totalMarks });
   } catch (e) {
-    try { await conn.rollback(); } catch {}
+    try { await conn.rollback(); } catch { }
     next(e);
   } finally {
     conn.release();
@@ -480,7 +625,7 @@ router.post('/:id/end', requireRole('teacher'), async (req, res, next) => {
     await conn.commit();
     return res.json({ ok: true, status: 'closed', endedAttempts, notifiedStudents: students.length });
   } catch (error) {
-    try { await conn.rollback(); } catch {}
+    try { await conn.rollback(); } catch { }
     next(error);
   } finally {
     conn.release();
@@ -654,7 +799,7 @@ router.post('/:id/start', requireRole('student'), async (req, res, next) => {
       answers
     });
   } catch (e) {
-    try { await conn.rollback(); } catch {}
+    try { await conn.rollback(); } catch { }
     next(e);
   } finally {
     conn.release();
