@@ -130,6 +130,8 @@ router.get('/', async (req, res, next) => {
       ];
 
       // Student upcoming assessments
+
+      // Student upcoming assessments
       assessments = await query(`
         SELECT
           a.*,
@@ -151,9 +153,24 @@ router.get('/', async (req, res, next) => {
             FROM assessment_questions aq
             WHERE aq.assessment_id=a.id) AS question_count,
 
-          s.id AS submission_id,
-          s.status AS submission_status,
-          s.attempt_number,
+          (SELECT sx.id
+            FROM submissions sx
+            WHERE sx.assessment_id=a.id
+              AND sx.student_id=?
+            ORDER BY sx.attempt_number DESC, sx.id DESC
+            LIMIT 1) AS submission_id,
+
+          (SELECT sx.status
+            FROM submissions sx
+            WHERE sx.assessment_id=a.id
+              AND sx.student_id=?
+            ORDER BY sx.attempt_number DESC, sx.id DESC
+            LIMIT 1) AS submission_status,
+
+          (SELECT MAX(sx.attempt_number)
+            FROM submissions sx
+            WHERE sx.assessment_id=a.id
+              AND sx.student_id=?) AS attempt_number,
 
           (SELECT COUNT(*)
             FROM submissions sx
@@ -161,25 +178,29 @@ router.get('/', async (req, res, next) => {
               AND sx.student_id=?) AS attempt_count,
 
           EXISTS(
-            SELECT 1 FROM assessment_retake_grants rg
+            SELECT 1
+            FROM assessment_retake_grants rg
             WHERE rg.assessment_id=a.id
               AND rg.student_id=?
-              AND rg.attempt_number=COALESCE(s.attempt_number,0)+1
+              AND rg.attempt_number=COALESCE(
+                (
+                  SELECT MAX(sx.attempt_number)
+                  FROM submissions sx
+                  WHERE sx.assessment_id=a.id
+                    AND sx.student_id=?
+                ), 0
+              ) + 1
               AND rg.used_at IS NULL
           ) AS retake_available,
 
-          s.submitted_at
+          (SELECT sx.submitted_at
+            FROM submissions sx
+            WHERE sx.assessment_id=a.id
+              AND sx.student_id=?
+            ORDER BY sx.attempt_number DESC, sx.id DESC
+            LIMIT 1) AS submitted_at
 
         FROM assessments a
-
-        LEFT JOIN submissions s ON s.id=(
-          SELECT sx.id
-          FROM submissions sx
-          WHERE sx.assessment_id=a.id
-            AND sx.student_id=?
-          ORDER BY sx.attempt_number DESC, sx.id DESC
-          LIMIT 1
-        )
 
         WHERE a.status IN ('published','active','closed')
 
@@ -195,10 +216,18 @@ router.get('/', async (req, res, next) => {
           AND (
             a.status IN ('published','active')
             OR EXISTS(
-              SELECT 1 FROM assessment_retake_grants rg
+              SELECT 1
+              FROM assessment_retake_grants rg
               WHERE rg.assessment_id=a.id
                 AND rg.student_id=?
-                AND rg.attempt_number=COALESCE(s.attempt_number,0)+1
+                AND rg.attempt_number=COALESCE(
+                  (
+                    SELECT MAX(sx.attempt_number)
+                    FROM submissions sx
+                    WHERE sx.assessment_id=a.id
+                      AND sx.student_id=?
+                  ), 0
+                ) + 1
                 AND rg.used_at IS NULL
             )
           )
@@ -208,7 +237,20 @@ router.get('/', async (req, res, next) => {
           a.deadline,
           a.created_at DESC
         LIMIT 6
-      `, [userId, userId, userId, userId, userId, userId]);
+      `, [
+        userId,
+        userId,
+        userId,
+        userId,
+        userId,
+        userId,
+        userId,
+        userId,
+        userId,
+        userId,
+        userId
+      ]);
+
     }
 
     // Recent activity
