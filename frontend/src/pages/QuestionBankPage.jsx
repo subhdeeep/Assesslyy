@@ -235,14 +235,19 @@ export default function QuestionBankPage({ onToast }) {
     }
   };
   const remove = async (id) => {
-    if (!window.confirm('Permanently delete this question? This cannot be undone. Questions used in papers or student records cannot be deleted.')) return;
+    if (
+      !window.confirm(
+        'Permanently delete this question? This cannot be undone. Questions used in papers or student records cannot be deleted.',
+      )
+    )
+      return;
     try {
       const result = await api.delete(`/question-bank/${id}`);
       setSelectedIds((prev) => prev.filter((x) => x !== Number(id)));
       onToast(
         result?.preservedForReferences
           ? 'Question removed from your Question Bank. Existing papers and student records are preserved.'
-          : 'Question removed from your Question Bank and permanently deleted.'
+          : 'Question removed from your Question Bank and permanently deleted.',
       );
       load();
     } catch (e) {
@@ -260,10 +265,14 @@ export default function QuestionBankPage({ onToast }) {
 
     setCreating(true);
     try {
-      await api.post('/assessments/from-question-bank', {
-        questionIds: selectedIds,
-        title,
-      });
+      await api.post(
+        '/assessments/from-question-bank',
+        {
+          questionIds: selectedIds,
+          title,
+        },
+        { timeout: 60000 },
+      );
       setCreateConfirm(false);
       setSelectedIds([]);
       setPaperTitle('');
@@ -279,7 +288,9 @@ export default function QuestionBankPage({ onToast }) {
   const deleteUnusedQuestions = async () => {
     setDeleting(true);
     try {
-      const result = await api.post('/question-bank/bulk-delete', { ids: items.map((question) => Number(question.id)) });
+      const result = await api.post('/question-bank/bulk-delete', {
+        ids: items.map((question) => Number(question.id)),
+      });
       setDeleteConfirm(false);
       setSelectedIds([]);
       const removed = Number(result?.removedFromBankCount || 0);
@@ -455,7 +466,8 @@ export default function QuestionBankPage({ onToast }) {
       >
         <div className="auth-form">
           <p className="muted-text" style={{ textAlign: 'left' }}>
-            The {selectedIds.length} selected question(s) will be copied into a new draft in the exact order shown above. You can assign the class, exam type, duration, and schedule next.
+            The {selectedIds.length} selected question(s) will be copied into a new draft in the exact order
+            shown above. You can assign the class, exam type, duration, and schedule next.
           </p>
           <label>
             Question paper title
@@ -498,7 +510,10 @@ export default function QuestionBankPage({ onToast }) {
       >
         <div className="auth-form">
           <p className="muted-text" style={{ textAlign: 'left' }}>
-            This removes all listed questions from your Question Bank. Unused question records are permanently deleted. Questions already used in papers or linked to student answers or evaluations are removed from the bank but their original records are preserved, so existing papers, submissions, and results remain intact.
+            This removes all listed questions from your Question Bank. Unused question records are permanently
+            deleted. Questions already used in papers or linked to student answers or evaluations are removed
+            from the bank but their original records are preserved, so existing papers, submissions, and
+            results remain intact.
           </p>
           <div className="modal-actions">
             <button
