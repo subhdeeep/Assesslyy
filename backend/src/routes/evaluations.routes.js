@@ -387,7 +387,7 @@ router.post('/assessment/:assessmentId/retake', async (req, res, next) => {
     await conn.commit();
     res.json({ ok: true, granted: 1, studentId, attemptNumber: nextAttempt });
   } catch (error) {
-    try { await conn.rollback(); } catch {}
+    try { await conn.rollback(); } catch { }
     if (error.code === 'ER_DUP_ENTRY') return res.status(409).json({ message: 'This retake has already been granted.' });
     next(error);
   } finally { conn.release(); }
@@ -449,7 +449,7 @@ router.post('/assessment/:assessmentId/retake-all', async (req, res, next) => {
     await conn.commit();
     res.json({ ok: true, granted, skippedInProgress, skippedNoAttempt, skippedAlreadyAvailable });
   } catch (error) {
-    try { await conn.rollback(); } catch {}
+    try { await conn.rollback(); } catch { }
     if (error.code === 'ER_DUP_ENTRY') return res.status(409).json({ message: 'One or more retake permissions were already granted. Refresh the submissions page and try again.' });
     next(error);
   } finally { conn.release(); }
@@ -521,27 +521,80 @@ router.get('/assessment/:assessmentId/submissions', async (req, res, next) => {
   } catch (e) { next(e); }
 });
 
+
 router.get('/pending', async (req, res, next) => {
   try {
     const rows = await query(`
-      SELECT s.id,s.attempt_number,s.status,s.submitted_at,a.id assessment_id,a.title,a.total_marks,
-             COALESCE((SELECT GROUP_CONCAT(DISTINCT c2.name ORDER BY c2.name SEPARATOR ', ') FROM assessment_classes ac2 JOIN classes c2 ON c2.id=ac2.class_id WHERE ac2.assessment_id=a.id),'Unassigned') class_name,
-             sp.full_name student_name,
-             COALESCE(SUM(CASE WHEN e.graded=1 THEN e.awarded_marks ELSE 0 END),0) obtained_marks,
-             COUNT(CASE WHEN e.graded=0 THEN 1 END) pending_count
+      SELECT
+        s.id,
+        s.attempt_number,
+        s.status,
+        s.submitted_at,
+        a.id AS assessment_id,
+        a.title,
+        a.total_marks,
+
+        COALESCE(
+          (
+            SELECT GROUP_CONCAT(
+              DISTINCT c2.name ORDER BY c2.name SEPARATOR ', '
+            )
+            FROM assessment_classes ac2
+            JOIN classes c2 ON c2.id=ac2.class_id
+            WHERE ac2.assessment_id=a.id
+          ),
+          'Unassigned'
+        ) AS class_name,
+
+        sp.full_name AS student_name,
+
+        COALESCE(
+          (
+            SELECT SUM(
+              CASE WHEN e.graded=1 THEN e.awarded_marks ELSE 0 END
+            )
+            FROM evaluations e
+            WHERE e.submission_id=s.id
+          ), 0
+        ) AS obtained_marks,
+
+        (
+          SELECT COUNT(*)
+          FROM evaluations e
+          WHERE e.submission_id=s.id
+            AND e.graded=0
+        ) AS pending_count
+
       FROM submissions s
+
       JOIN assessments a ON a.id=s.assessment_id
       JOIN student_profiles sp ON sp.user_id=s.student_id
-      LEFT JOIN evaluations e ON e.submission_id=s.id
-      LEFT JOIN results r ON r.submission_id=s.id
-      WHERE a.teacher_id=? AND s.status IN ('evaluating','evaluated','submitted') AND r.id IS NULL
-      GROUP BY s.id
-      HAVING COUNT(CASE WHEN e.graded=0 THEN 1 END) > 0
+
+      WHERE a.teacher_id=?
+        AND s.status IN ('evaluating','evaluated','submitted')
+
+        AND NOT EXISTS (
+          SELECT 1
+          FROM results r
+          WHERE r.submission_id=s.id
+        )
+
+        AND EXISTS (
+          SELECT 1
+          FROM evaluations e
+          WHERE e.submission_id=s.id
+            AND e.graded=0
+        )
+
       ORDER BY pending_count DESC, s.submitted_at DESC
     `, [req.user.id]);
+
     res.json({ submissions: rows });
-  } catch (e) { next(e); }
+  } catch (e) {
+    next(e);
+  }
 });
+
 
 router.put('/submissions/:submissionId/questions/:questionId', async (req, res, next) => {
   const conn = await pool.getConnection();
