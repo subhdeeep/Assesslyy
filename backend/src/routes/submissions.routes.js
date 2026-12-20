@@ -13,7 +13,7 @@ router.post('/:id/answers', requireRole('student'), async (req, res, next) => {
     const [submissionRows] = await conn.execute(`SELECT s.id,s.assessment_id,s.status,s.deadline_at,s.deadline_override,a.deadline,a.duration_minutes,s.started_at
       FROM submissions s JOIN assessments a ON a.id=s.assessment_id
       WHERE s.id=? AND s.student_id=? AND s.status='in_progress' FOR UPDATE`, [req.params.id, req.user.id]);
-    const sub=submissionRows[0];
+    const sub = submissionRows[0];
     if (!sub) { await conn.rollback(); return res.status(404).json({ message: 'Active submission not found' }); }
     const now = Date.now();
     const personalDeadlineMs = Number(sub.deadline_override) !== 1 && Number(sub.duration_minutes) > 0 && sub.started_at
@@ -41,7 +41,7 @@ router.post('/:id/answers', requireRole('student'), async (req, res, next) => {
     await conn.execute('UPDATE submissions SET last_saved_at=NOW() WHERE id=?', [sub.id]);
     await conn.commit();
     res.json({ ok: true, savedAt: new Date().toISOString() });
-  } catch (e) { try{await conn.rollback()}catch{} next(e); }
+  } catch (e) { try { await conn.rollback() } catch { } next(e); }
   finally { conn.release(); }
 });
 
@@ -52,7 +52,7 @@ router.post('/:id/submit', requireRole('student'), async (req, res, next) => {
     const [submissionRows] = await conn.execute(`SELECT s.*,a.teacher_id,a.title,a.deadline,a.duration_minutes
       FROM submissions s JOIN assessments a ON a.id=s.assessment_id
       WHERE s.id=? AND s.student_id=? FOR UPDATE`, [req.params.id, req.user.id]);
-    const sub=submissionRows[0];
+    const sub = submissionRows[0];
     if (!sub) { await conn.rollback(); return res.status(404).json({ message: 'Submission not found' }); }
     if (sub.status !== 'in_progress') {
       await conn.rollback();
@@ -72,7 +72,7 @@ router.post('/:id/submit', requireRole('student'), async (req, res, next) => {
     const expired = Boolean(deadlineExpired);
     const { objectiveScore, manualCount } = await gradeSubmission(conn, sub.id, sub.teacher_id);
     const [transition] = await conn.execute(`UPDATE submissions SET status=?,submitted_at=NOW(),last_saved_at=NOW() WHERE id=? AND status='in_progress'`, [manualCount ? 'evaluating' : 'evaluated', sub.id]);
-    if(Number(transition?.affectedRows||0)!==1){await conn.rollback();return res.status(409).json({message:'Submission state changed before it could be finalized.'})}
+    if (Number(transition?.affectedRows || 0) !== 1) { await conn.rollback(); return res.status(409).json({ message: 'Submission state changed before it could be finalized.' }) }
     if (expired) await conn.execute(`UPDATE assessments SET status='closed' WHERE id=? AND status IN ('published','active') AND deadline IS NOT NULL AND deadline<=NOW()`, [sub.assessment_id]);
     if (!manualCount) {
       const { publishImmediateResult } = await import('../services/submission.service.js');
@@ -82,34 +82,119 @@ router.post('/:id/submit', requireRole('student'), async (req, res, next) => {
     if (Number(prefRows[0]?.submission_received ?? 1) === 1) await conn.execute('INSERT INTO notifications(user_id,type,title,message,data) VALUES(?,?,?,?,?)', [sub.teacher_id, 'submission', expired ? 'Assessment auto-submitted' : 'New submission', `${sub.title} was ${expired ? 'automatically submitted when the time window ended' : 'submitted by a student'}. ${manualCount} written question(s) require review.`, JSON.stringify({ submissionId: sub.id })]);
     await conn.commit();
     res.json({ ok: true, objectiveScore, manualCount, autoSubmitted: expired });
-  } catch (e) { try { await conn.rollback(); } catch {} next(e); } finally { conn.release(); }
+  } catch (e) { try { await conn.rollback(); } catch { } next(e); } finally { conn.release(); }
 });
+
 
 router.get('/history', requireRole('student'), async (req, res, next) => {
   try {
     const rows = await query(`
-      SELECT s.id,s.attempt_number,s.status,s.started_at,s.deadline_at,s.submitted_at,s.last_saved_at,
-             a.id assessment_id,a.title,a.total_marks,a.deadline,a.retake_result_policy,
-             COALESCE((SELECT GROUP_CONCAT(DISTINCT c2.name ORDER BY c2.name SEPARATOR ', ') FROM assessment_classes ac2 JOIN classes c2 ON c2.id=ac2.class_id WHERE ac2.assessment_id=a.id),'Unassigned') class_name,
-             (SELECT COUNT(*) FROM submissions sx WHERE sx.assessment_id=a.id AND sx.student_id=s.student_id) attempt_count,
-             EXISTS(SELECT 1 FROM assessment_retake_grants rg
-               WHERE rg.assessment_id=a.id AND rg.student_id=s.student_id
-                 AND rg.attempt_number=(SELECT COALESCE(MAX(sx.attempt_number),0)+1 FROM submissions sx WHERE sx.assessment_id=a.id AND sx.student_id=s.student_id)
-                 AND rg.used_at IS NULL) retake_available,
-             CASE WHEN r.id IS NOT NULL THEN r.obtained_marks ELSE NULL END obtained_marks,
-             CASE WHEN r.id IS NOT NULL THEN r.percentage ELSE NULL END percentage,
-             COUNT(CASE WHEN e.graded=0 THEN 1 END) pending_count,
-             r.id result_id,r.published_at
+      SELECT
+        s.id,
+        s.attempt_number,
+        s.status,
+        s.started_at,
+        s.deadline_at,
+        s.submitted_at,
+        s.last_saved_at,
+
+        a.id AS assessment_id,
+        a.title,
+        a.total_marks,
+        a.deadline,
+        a.retake_result_policy,
+
+        COALESCE(
+          (
+            SELECT GROUP_CONCAT(
+              DISTINCT c2.name ORDER BY c2.name SEPARATOR ', '
+            )
+            FROM assessment_classes ac2
+            JOIN classes c2 ON c2.id=ac2.class_id
+            WHERE ac2.assessment_id=a.id
+          ),
+          'Unassigned'
+        ) AS class_name,
+
+        (
+          SELECT COUNT(*)
+          FROM submissions sx
+          WHERE sx.assessment_id=a.id
+            AND sx.student_id=s.student_id
+        ) AS attempt_count,
+
+        EXISTS(
+          SELECT 1
+          FROM assessment_retake_grants rg
+          WHERE rg.assessment_id=a.id
+            AND rg.student_id=s.student_id
+            AND rg.attempt_number=(
+              SELECT COALESCE(MAX(sx.attempt_number),0)+1
+              FROM submissions sx
+              WHERE sx.assessment_id=a.id
+                AND sx.student_id=s.student_id
+            )
+            AND rg.used_at IS NULL
+        ) AS retake_available,
+
+        (
+          SELECT r.obtained_marks
+          FROM results r
+          WHERE r.submission_id=s.id
+            AND r.published_at IS NOT NULL
+          ORDER BY r.published_at DESC, r.id DESC
+          LIMIT 1
+        ) AS obtained_marks,
+
+        (
+          SELECT r.percentage
+          FROM results r
+          WHERE r.submission_id=s.id
+            AND r.published_at IS NOT NULL
+          ORDER BY r.published_at DESC, r.id DESC
+          LIMIT 1
+        ) AS percentage,
+
+        (
+          SELECT COUNT(*)
+          FROM evaluations e
+          WHERE e.submission_id=s.id
+            AND e.graded=0
+        ) AS pending_count,
+
+        (
+          SELECT r.id
+          FROM results r
+          WHERE r.submission_id=s.id
+            AND r.published_at IS NOT NULL
+          ORDER BY r.published_at DESC, r.id DESC
+          LIMIT 1
+        ) AS result_id,
+
+        (
+          SELECT r.published_at
+          FROM results r
+          WHERE r.submission_id=s.id
+            AND r.published_at IS NOT NULL
+          ORDER BY r.published_at DESC, r.id DESC
+          LIMIT 1
+        ) AS published_at
+
       FROM submissions s
       JOIN assessments a ON a.id=s.assessment_id
-      LEFT JOIN evaluations e ON e.submission_id=s.id
-      LEFT JOIN results r ON r.submission_id=s.id AND r.published_at IS NOT NULL
+
       WHERE s.student_id=?
-      GROUP BY s.id,r.id
-      ORDER BY COALESCE(s.submitted_at,s.started_at) DESC`, [req.user.id]);
+
+      ORDER BY COALESCE(s.submitted_at,s.started_at) DESC
+    `, [req.user.id]);
+
     res.json({ history: rows });
-  } catch (e) { next(e); }
+
+  } catch (e) {
+    next(e);
+  }
 });
+
 
 router.get('/:id', async (req, res, next) => {
   try {
