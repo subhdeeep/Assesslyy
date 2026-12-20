@@ -61,7 +61,7 @@ app.get('/api/time', (req, res) => {
 
 app.get('/api/health', async (req, res) => {
   let databaseOk = false;
-  try { await query('SELECT 1'); databaseOk = true; } catch {}
+  try { await query('SELECT 1'); databaseOk = true; } catch { }
   const storage = await probeStorageBucket();
   const email = getEmailStatus();
   const dependencies = {
@@ -128,4 +128,8 @@ const startServer = async () => {
   }
 };
 
-startServer();
+if (process.env.VERCEL !== '1') {
+  startServer();
+}
+
+export default app;
