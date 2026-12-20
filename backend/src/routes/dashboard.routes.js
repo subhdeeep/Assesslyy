@@ -231,6 +231,16 @@ router.get('/', async (req, res, next) => {
     });
 
   } catch (e) {
+    console.error('[DASHBOARD ERROR]', {
+      message: e?.message,
+      code: e?.code,
+      errno: e?.errno,
+      sqlState: e?.sqlState,
+      sqlMessage: e?.sqlMessage,
+      sql: e?.sql,
+      stack: e?.stack
+    });
+
     next(e);
   }
 });
