@@ -145,6 +145,7 @@ router.get('/', async (req, res, next) => {
         ORDER BY a.created_at DESC
       `, [req.user.id]);
 
+
     } else {
       const userId = req.user.id;
 
@@ -162,9 +163,7 @@ router.get('/', async (req, res, next) => {
 
           COALESCE(
             (
-              SELECT GROUP_CONCAT(
-                DISTINCT c.name ORDER BY c.name SEPARATOR ', '
-              )
+              SELECT GROUP_CONCAT(DISTINCT c.name ORDER BY c.name SEPARATOR ', ')
               FROM assessment_classes ac
               JOIN classes c ON c.id=ac.class_id
               JOIN class_members cm
@@ -176,22 +175,37 @@ router.get('/', async (req, res, next) => {
             ''
           ) AS class_name,
 
-          (
-            SELECT COUNT(*)
+          (SELECT COUNT(*)
             FROM assessment_questions aq
-            WHERE aq.assessment_id=a.id
-          ) AS question_count,
+            WHERE aq.assessment_id=a.id) AS question_count,
 
-          s.id AS submission_id,
-          s.status AS submission_status,
-          s.submitted_at,
-          s.attempt_number,
-
-          (
-            SELECT COUNT(*)
+          (SELECT sx.id
             FROM submissions sx
-            WHERE sx.assessment_id=a.id
-              AND sx.student_id=?
+            WHERE sx.assessment_id=a.id AND sx.student_id=?
+            ORDER BY sx.attempt_number DESC, sx.id DESC
+            LIMIT 1) AS submission_id,
+
+          (SELECT sx.status
+            FROM submissions sx
+            WHERE sx.assessment_id=a.id AND sx.student_id=?
+            ORDER BY sx.attempt_number DESC, sx.id DESC
+            LIMIT 1) AS submission_status,
+
+          (SELECT sx.submitted_at
+            FROM submissions sx
+            WHERE sx.assessment_id=a.id AND sx.student_id=?
+            ORDER BY sx.attempt_number DESC, sx.id DESC
+            LIMIT 1) AS submitted_at,
+
+          (SELECT sx.attempt_number
+            FROM submissions sx
+            WHERE sx.assessment_id=a.id AND sx.student_id=?
+            ORDER BY sx.attempt_number DESC, sx.id DESC
+            LIMIT 1) AS attempt_number,
+
+          (SELECT COUNT(*)
+            FROM submissions sx
+            WHERE sx.assessment_id=a.id AND sx.student_id=?
           ) AS attempt_count,
 
           EXISTS(
@@ -199,26 +213,30 @@ router.get('/', async (req, res, next) => {
             FROM assessment_retake_grants rg
             WHERE rg.assessment_id=a.id
               AND rg.student_id=?
-              AND rg.attempt_number=COALESCE(s.attempt_number,0)+1
+              AND rg.attempt_number=COALESCE(
+                (SELECT MAX(sx.attempt_number)
+                 FROM submissions sx
+                 WHERE sx.assessment_id=a.id
+                   AND sx.student_id=?), 0
+              ) + 1
               AND rg.used_at IS NULL
           ) AS retake_available,
 
-          r.id AS result_id
+          (SELECT r.id
+            FROM results r
+            WHERE r.submission_id=(
+              SELECT sx.id
+              FROM submissions sx
+              WHERE sx.assessment_id=a.id
+                AND sx.student_id=?
+              ORDER BY sx.attempt_number DESC, sx.id DESC
+              LIMIT 1
+            )
+            AND r.published_at IS NOT NULL
+            LIMIT 1
+          ) AS result_id
 
         FROM assessments a
-
-        LEFT JOIN submissions s ON s.id=(
-          SELECT sx.id
-          FROM submissions sx
-          WHERE sx.assessment_id=a.id
-            AND sx.student_id=?
-          ORDER BY sx.attempt_number DESC, sx.id DESC
-          LIMIT 1
-        )
-
-        LEFT JOIN results r
-          ON r.submission_id=s.id
-          AND r.published_at IS NOT NULL
 
         WHERE a.status IN (
           'published',
@@ -244,21 +262,24 @@ router.get('/', async (req, res, next) => {
             FROM assessment_retake_grants rg
             WHERE rg.assessment_id=a.id
               AND rg.student_id=?
-              AND rg.attempt_number=COALESCE(s.attempt_number,0)+1
+              AND rg.attempt_number=COALESCE(
+                (SELECT MAX(sx.attempt_number)
+                 FROM submissions sx
+                 WHERE sx.assessment_id=a.id
+                   AND sx.student_id=?), 0
+              ) + 1
               AND rg.used_at IS NULL
           ) THEN 0 ELSE 1 END,
           a.deadline IS NULL,
           a.deadline,
           a.created_at DESC
       `, [
-        userId,
-        userId,
-        userId,
-        userId,
-        userId,
-        userId
+        userId, userId, userId, userId,
+        userId, userId, userId, userId,
+        userId, userId, userId, userId
       ]);
     }
+
 
     res.json({ assessments: rows });
 
